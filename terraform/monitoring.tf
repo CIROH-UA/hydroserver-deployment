@@ -7,11 +7,13 @@ locals {
   uptime_in_main_region   = var.aws_region == "us-east-1"
   uptime_topic_arn        = local.uptime_in_main_region ? aws_sns_topic.hydroserver_alerts.arn : aws_sns_topic.hydroserver_uptime_alerts[0].arn
 
-  monitored_ecs_services = {
-    web       = aws_ecs_service.hydroserver_web_service.name
-    worker    = aws_ecs_service.hydroserver_worker.name
-    scheduler = aws_ecs_service.hydroserver_scheduler.name
-  }
+  monitored_ecs_services = merge(
+    { web = aws_ecs_service.hydroserver_web_service.name },
+    local.celery_enabled ? {
+      worker    = aws_ecs_service.hydroserver_worker[0].name
+      scheduler = aws_ecs_service.hydroserver_scheduler[0].name
+    } : {},
+  )
 
   rds_memory_bytes  = data.aws_ec2_instance_type.rds.memory_size * 1024 * 1024
   rds_storage_bytes = var.rds_allocated_storage * 1024 * 1024 * 1024

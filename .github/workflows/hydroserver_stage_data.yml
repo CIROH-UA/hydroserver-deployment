@@ -260,6 +260,12 @@ jobs:
           set -e
           CLUSTER="hs-${TARGET_ENVIRONMENT}"
           for SERVICE in hs-web-${TARGET_ENVIRONMENT} hs-worker-${TARGET_ENVIRONMENT} hs-scheduler-${TARGET_ENVIRONMENT}; do
+            STATUS=$(aws ecs describe-services --cluster "$CLUSTER" --services "$SERVICE" \
+              --query 'services[0].status' --output text)
+            if [[ "$STATUS" != "ACTIVE" ]]; then
+              echo "⏭️ Skipped ${SERVICE} (not running)."
+              continue
+            fi
             aws ecs update-service --cluster "$CLUSTER" --service "$SERVICE" --force-new-deployment >/dev/null
             echo "🔄 Restarted ${SERVICE}."
           done

@@ -1,7 +1,8 @@
 locals {
   hydroserver_image = "${aws_ecr_repository.hydroserver.repository_url}:${var.hydroserver_version}"
   proxy_host        = replace(replace(var.proxy_base_url, "https://", ""), "http://", "")
-  redis_host        = aws_elasticache_replication_group.hydroserver.primary_endpoint_address
+  celery_enabled    = lower(var.celery_enabled) == "true"
+  redis_host        = one(aws_elasticache_replication_group.hydroserver[*].primary_endpoint_address)
 
   hydroserver_container_defaults = {
     name        = "hydroserver"
@@ -50,7 +51,7 @@ resource "aws_cloudwatch_log_group" "hydroserver" {
 # ---------------------------------
 
 resource "aws_ecs_task_definition" "hydroserver" {
-  for_each = {
+  for_each = { for k, v in {
     web = merge(local.hydroserver_container_defaults, {
       command      = ["sh", "-c", "gunicorn --bind 0.0.0.0:8000 --workers ${var.gunicorn_workers} --threads ${var.gunicorn_threads} hydroserver.wsgi:application"]
       portMappings = [{ containerPort = 8000, protocol = "tcp" }]
@@ -64,7 +65,7 @@ resource "aws_ecs_task_definition" "hydroserver" {
     init = merge(local.hydroserver_container_defaults, {
       command = ["python", "manage.py", "check"]
     })
-  }
+  } : k => v if local.celery_enabled || !contains(["worker", "scheduler"], k) }
 
   family                   = "hs-${each.key}-${var.environment}"
   requires_compatibilities = ["FARGATE"]
@@ -180,6 +181,7 @@ resource "aws_appautoscaling_policy" "hydroserver_web_service_cpu" {
 # ---------------------------------
 
 resource "aws_ecs_service" "hydroserver_worker" {
+  count           = local.celery_enabled ? 1 : 0
   name            = "hs-worker-${var.environment}"
   cluster         = aws_ecs_cluster.hydroserver.id
   task_definition = aws_ecs_task_definition.hydroserver["worker"].arn
@@ -207,6 +209,7 @@ resource "aws_ecs_service" "hydroserver_worker" {
 # ---------------------------------
 
 resource "aws_ecs_service" "hydroserver_scheduler" {
+  count           = local.celery_enabled ? 1 : 0
   name            = "hs-scheduler-${var.environment}"
   cluster         = aws_ecs_cluster.hydroserver.id
   task_definition = aws_ecs_task_definition.hydroserver["scheduler"].arn

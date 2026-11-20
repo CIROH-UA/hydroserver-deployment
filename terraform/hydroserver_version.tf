@@ -13,56 +13,64 @@ locals {
   hydroserver_supported_major = 2
 
   # Environment variables passed to every HydroServer container.
-  hydroserver_app_env = {
-    # Networking / security
-    STRICT_SECURITY      = "True"
-    PROXY_BASE_URL       = var.proxy_base_url
-    SAME_ORIGIN_FRONTEND = "True"
-    CSRF_TRUSTED_ORIGINS = var.csrf_trusted_origins
-    ALLOWED_HOSTS        = var.allowed_hosts
-    DEBUG                = var.debug_enabled
-    NOINDEX              = var.noindex_enabled
-    SESSION_COOKIE_NAME  = var.session_cookie_name
-    CACHE_URL            = "rediss://${local.redis_host}:6379/0"
-    CELERY_BROKER_URL    = "rediss://${local.redis_host}:6379/1?ssl_cert_reqs=required"
+  hydroserver_app_env = merge(
+    {
+      # Networking / security
+      STRICT_SECURITY      = "True"
+      PROXY_BASE_URL       = var.proxy_base_url
+      SAME_ORIGIN_FRONTEND = "True"
+      CSRF_TRUSTED_ORIGINS = var.csrf_trusted_origins
+      ALLOWED_HOSTS        = var.allowed_hosts
+      DEBUG                = var.debug_enabled
+      NOINDEX              = var.noindex_enabled
+      SESSION_COOKIE_NAME  = var.session_cookie_name
 
-    # Storage
-    SSL_REQUIRED           = "True"
-    STATIC_STORAGE_BACKEND = "storages.backends.s3.S3Storage"
-    STATIC_STORAGE_OPTIONS = jsonencode({
-      bucket_name      = aws_s3_bucket.hydroserver_static_bucket.bucket
-      region_name      = var.aws_region
-      location         = "static"
-      custom_domain    = local.proxy_host
-      querystring_auth = false
-    })
-    MEDIA_STORAGE_BACKEND = "storages.backends.s3.S3Storage"
-    MEDIA_STORAGE_OPTIONS = jsonencode({
-      bucket_name      = aws_s3_bucket.hydroserver_media_bucket.bucket
-      region_name      = var.aws_region
-      location         = "media"
-      custom_domain    = local.proxy_host
-      querystring_auth = false
-    })
-    MEDIA_STORAGE_ENABLED = var.media_storage_enabled
+      # Background tasks
+      CELERY_ENABLED = var.celery_enabled
 
-    # Rate limiting
-    API_RATE_LIMITS     = var.api_rate_limits
-    ACCOUNT_RATE_LIMITS = var.account_rate_limits
+      # Storage
+      SSL_REQUIRED           = "True"
+      STATIC_STORAGE_BACKEND = "storages.backends.s3.S3Storage"
+      STATIC_STORAGE_OPTIONS = jsonencode({
+        bucket_name      = aws_s3_bucket.hydroserver_static_bucket.bucket
+        region_name      = var.aws_region
+        location         = "static"
+        custom_domain    = local.proxy_host
+        querystring_auth = false
+      })
+      MEDIA_STORAGE_BACKEND = "storages.backends.s3.S3Storage"
+      MEDIA_STORAGE_OPTIONS = jsonencode({
+        bucket_name      = aws_s3_bucket.hydroserver_media_bucket.bucket
+        region_name      = var.aws_region
+        location         = "media"
+        custom_domain    = local.proxy_host
+        querystring_auth = false
+      })
+      MEDIA_STORAGE_ENABLED = var.media_storage_enabled
 
-    # Accounts / auth
-    ACCOUNT_SIGNUP_ENABLED    = var.account_signup_enabled
-    ACCOUNT_OWNERSHIP_ENABLED = var.account_ownership_enabled
-    SOCIALACCOUNT_SIGNUP_ONLY = var.socialaccount_signup_only
-    IDP_OIDC_ENABLED          = var.idp_oidc_enabled
+      # Rate limiting
+      API_RATE_LIMITS     = var.api_rate_limits
+      ACCOUNT_RATE_LIMITS = var.account_rate_limits
 
-    # Email
-    DEFAULT_FROM_EMAIL           = var.auto_email
-    SERVICE_ACCOUNT_EMAIL_DOMAIN = var.service_account_email_domain
+      # Accounts / auth
+      ACCOUNT_SIGNUP_ENABLED    = var.account_signup_enabled
+      ACCOUNT_OWNERSHIP_ENABLED = var.account_ownership_enabled
+      SOCIALACCOUNT_SIGNUP_ONLY = var.socialaccount_signup_only
+      IDP_OIDC_ENABLED          = var.idp_oidc_enabled
 
-    # Logging
-    LOG_FORMAT = var.log_format
-  }
+      # Email
+      DEFAULT_FROM_EMAIL           = var.auto_email
+      SERVICE_ACCOUNT_EMAIL_DOMAIN = var.service_account_email_domain
+
+      # Logging
+      LOG_FORMAT = var.log_format
+    },
+    # ElastiCache only exists when Celery is enabled. Without CACHE_URL, HydroServer caches in the database.
+    local.celery_enabled ? {
+      CACHE_URL         = "rediss://${local.redis_host}:6379/0"
+      CELERY_BROKER_URL = "rediss://${local.redis_host}:6379/1?ssl_cert_reqs=required"
+    } : {},
+  )
 
   # Secrets Manager secrets passed to every HydroServer container. The ECS execution role can only read these.
   hydroserver_app_secret_env = {

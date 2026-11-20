@@ -9,6 +9,7 @@ infrastructure-as-code (IaC) to provision and manage HydroServer deployments in 
 
 Each deployment runs HydroServer's web service, Celery worker, and Celery scheduler on **ECS Fargate**, with an
 **RDS PostgreSQL** database, an **ElastiCache** cache and task queue, and **S3** buckets for static and media files.
+The Celery worker, Celery scheduler and ElastiCache are optional (see **CELERY_ENABLED**).
 **CloudFront** serves HydroServer at your domain: it sends `/static/*` and `/media/*` to the buckets and everything
 else to an internal load balancer in front of the web service. **AWS WAF** filters and rate limits requests before
 they reach CloudFront's origins.
@@ -196,6 +197,15 @@ runs on are configured.
    - **ECS_WEB_CPU_TARGET**
      The average CPU utilization, in percent, that ECS scales the web service to stay near.
      *Default*: `60`
+
+   - **CELERY_ENABLED**
+     Runs a Celery worker, a Celery scheduler and ElastiCache for HydroServer's background tasks when set to `True`.
+     When set to `False`, Terraform doesn't create those resources (and removes them from an existing deployment),
+     HydroServer's web service runs background tasks itself, and HydroServer caches in the database. The
+     **ECS_WORKER_\***, **ECS_SCHEDULER_\***, **CELERY_WORKER_CONCURRENCY** and **ELASTICACHE_\*** settings have no
+     effect when this is `False`. Switching it removes or recreates ElastiCache, which loses any queued tasks and
+     starts the cache empty.
+     *Default*: `True`
 
    - **ECS_WORKER_CPU**
      The number of vCPUs assigned to each Celery worker container.

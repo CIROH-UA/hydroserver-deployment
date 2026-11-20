@@ -160,13 +160,15 @@ resource "aws_vpc_security_group_ingress_rule" "rds_from_ecs" {
 }
 
 resource "aws_security_group" "elasticache" {
+  count       = local.celery_enabled ? 1 : 0
   name        = "hs-${var.environment}-elasticache"
   description = "HydroServer cache and task queue - ${var.environment}"
   vpc_id      = aws_vpc.hydroserver.id
 }
 
 resource "aws_vpc_security_group_ingress_rule" "elasticache_from_ecs" {
-  security_group_id            = aws_security_group.elasticache.id
+  count                        = local.celery_enabled ? 1 : 0
+  security_group_id            = aws_security_group.elasticache[0].id
   referenced_security_group_id = aws_security_group.ecs.id
   ip_protocol                  = "tcp"
   from_port                    = 6379

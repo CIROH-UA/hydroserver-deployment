@@ -334,6 +334,17 @@ variable "ecs_web_cpu_target" {
   default     = 60
 }
 
+variable "celery_enabled" {
+  description = "Runs a Celery worker, Celery scheduler and ElastiCache. When disabled, HydroServer's web service runs background tasks itself and caches in the database."
+  type        = string
+  default     = "True"
+
+  validation {
+    condition     = contains(["true", "false"], lower(var.celery_enabled))
+    error_message = "CELERY_ENABLED must be True or False."
+  }
+}
+
 variable "ecs_worker_cpu" {
   description = "The number of vCPUs to assign to each Celery worker container."
   type        = number
