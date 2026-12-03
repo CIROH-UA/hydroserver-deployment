@@ -367,21 +367,6 @@ environment since the plan was made. In those cases, run a new plan.
 If a new web service version doesn't pass its health checks, ECS rolls back to the previous version and the apply
 fails.
 
-### HydroServer v1 and v2
-
-<!--
-TODO: Remove v1 support after all environments are on v2:
-- Delete the v1 branch and this section, and the v1 note under HYDROSERVER_VERSION in INSTALL.
-- Move the values in terraform/hydroserver_version.tf back into ecs.tf and s3.tf, and delete the file.
-- Remove the major version check on hydroserver_version in terraform/main.tf.
--->
-
-`main` deploys HydroServer v2 releases, and the temporary `v1` branch deploys v1 releases. Run the workflows from
-the branch that matches the environment's **HYDROSERVER_VERSION**. Otherwise they fail without changing anything.
-
-To upgrade an environment to v2, set **HYDROSERVER_VERSION** to a v2 release, then plan and apply from `main` with
-*migrate* checked. This can't be undone on the same database.
-
 ### Run HydroServer Setup Commands
 
 The *Apply HydroServer Deployment* workflow runs `migrate` and `collectstatic` after each apply. To run them again

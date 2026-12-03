@@ -45,7 +45,8 @@ resource "aws_s3_bucket_ownership_controls" "hydroserver_media_bucket" {
   bucket = aws_s3_bucket.hydroserver_media_bucket.id
 
   rule {
-    object_ownership = local.hydroserver_media_object_ownership
+    # BucketOwnerEnforced turns off ACLs, which works because HydroServer doesn't send ACLs with media uploads.
+    object_ownership = "BucketOwnerEnforced"
   }
 }
 
